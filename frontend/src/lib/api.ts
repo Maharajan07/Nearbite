@@ -73,24 +73,35 @@ export interface ApprovalsOverview {
 
 let refreshPromise: Promise<string | null> | null = null;
 
-async function tryRefreshAccessToken(): Promise<string | null> {
+export async function refreshSessionSilently(): Promise<string | null> {
   if (refreshPromise) return refreshPromise;
 
   refreshPromise = (async () => {
-    const { refreshToken, setSession, clearSession } = useAuthStore.getState();
+    const { refreshToken, setSession, setRestoring, clearSession } = useAuthStore.getState();
     if (!refreshToken) {
+      setRestoring(false);
       return null;
     }
+
     try {
       const res = await fetch(`${env.apiBaseUrl}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ refreshToken }),
       });
-      if (!res.ok) {
+
+      if (res.status === 401 || res.status === 403) {
+        // Explicit invalid/expired/reused refresh token -> clear session.
         clearSession();
         return null;
       }
+
+      if (!res.ok) {
+        // Transient 5xx -> keep refreshToken, finish restoring state.
+        setRestoring(false);
+        return null;
+      }
+
       const data = (await res.json()) as AuthResponse;
       setSession({
         accessToken: data.accessToken,
@@ -99,6 +110,8 @@ async function tryRefreshAccessToken(): Promise<string | null> {
       });
       return data.accessToken;
     } catch {
+      // Offline / network error -> preserve refreshToken so session isn't lost on weak networks.
+      setRestoring(false);
       return null;
     } finally {
       refreshPromise = null;
@@ -113,7 +126,11 @@ export async function apiFetch<T>(
   options: RequestInit & { skipAuth?: boolean } = {},
 ): Promise<T> {
   const { skipAuth = false, headers, ...rest } = options;
-  const token = skipAuth ? null : useAuthStore.getState().accessToken;
+  let token = skipAuth ? null : useAuthStore.getState().accessToken;
+
+  if (!skipAuth && !token && useAuthStore.getState().refreshToken) {
+    token = await refreshSessionSilently();
+  }
 
   const makeRequest = (bearer: string | null) =>
     fetch(`${env.apiBaseUrl}${path}`, {
@@ -129,7 +146,7 @@ export async function apiFetch<T>(
   let res = await makeRequest(token);
 
   if (res.status === 401 && !skipAuth && useAuthStore.getState().refreshToken) {
-    const nextToken = await tryRefreshAccessToken();
+    const nextToken = await refreshSessionSilently();
     if (nextToken) {
       res = await makeRequest(nextToken);
     }

@@ -1,4 +1,11 @@
-import { Bike, Home, LogIn, LogOut, ShieldCheck, Store } from 'lucide-react';
+import {
+  Home,
+  LogIn,
+  LogOut,
+  ShoppingBag,
+  ShoppingCart,
+  User,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
@@ -6,6 +13,7 @@ import {
   BrandLogo,
   LanguageSwitcher,
   OfflineBanner,
+  Skeleton,
   ThemeToggle,
   ToastViewport,
 } from '@/components/ui';
@@ -14,19 +22,24 @@ import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/stores/authStore';
 import { FirstLaunchLanguageModal } from './FirstLaunchLanguageModal';
 
-const NAV_ITEMS = [
+const CUSTOMER_NAV = [
   { to: '/', labelKey: 'nav.home', icon: Home },
-  { to: '/hotel', labelKey: 'nav.hotel', icon: Store },
-  { to: '/rider', labelKey: 'nav.rider', icon: Bike },
-  { to: '/admin', labelKey: 'nav.admin', icon: ShieldCheck },
+  { to: '/orders', labelKey: 'nav.orders', icon: ShoppingBag },
+  { to: '/cart', labelKey: 'nav.cart', icon: ShoppingCart },
+  { to: '/profile', labelKey: 'nav.profile', icon: User },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
+  const accessToken = useAuthStore((s) => s.accessToken);
   const refreshToken = useAuthStore((s) => s.refreshToken);
+  const isRestoring = useAuthStore((s) => s.isRestoring);
   const clearSession = useAuthStore((s) => s.clearSession);
+
+  const isAuthenticated = Boolean(user && (accessToken || refreshToken));
+  const identityText = user?.name?.trim() || user?.phone || '';
 
   const handleLogout = async () => {
     try {
@@ -49,7 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
 
           <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
-            {NAV_ITEMS.map(({ to, labelKey, icon: Icon }) => (
+            {CUSTOMER_NAV.map(({ to, labelKey, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -70,15 +83,20 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
 
           <div className="flex items-center gap-2">
-            {user ? (
+            {isRestoring ? (
+              <Skeleton className="h-11 w-24 rounded-full" />
+            ) : isAuthenticated && user ? (
               <button
                 type="button"
                 onClick={() => void handleLogout()}
                 aria-label={t('common.signOut')}
-                title={`${user.name} (${user.role})`}
+                title={`${t(`roleLabels.${user.role}`)} · ${identityText}`}
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-semibold text-text hover:bg-surface-muted"
               >
-                <span className="max-w-[84px] truncate">{user.name}</span>
+                <span className="hidden rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-bold text-primary sm:inline">
+                  {t(`roleLabels.${user.role}`)}
+                </span>
+                <span className="max-w-[84px] truncate">{identityText}</span>
                 <LogOut className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
               </button>
             ) : (
@@ -107,6 +125,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span>· {t('common.tagline')}</span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
+            {!isAuthenticated && !isRestoring && (
+              <Link to="/partner" className="font-semibold text-primary hover:underline underline-offset-2">
+                {t('common.partnerWithUs')}
+              </Link>
+            )}
             <Link to="/terms" className="hover:text-text underline-offset-2 hover:underline">
               {t('common.terms')}
             </Link>
@@ -121,7 +144,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-nav grid grid-cols-4 border-t border-border bg-surface/95 backdrop-blur-md md:hidden"
       >
-        {NAV_ITEMS.map(({ to, labelKey, icon: Icon }) => (
+        {CUSTOMER_NAV.map(({ to, labelKey, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}

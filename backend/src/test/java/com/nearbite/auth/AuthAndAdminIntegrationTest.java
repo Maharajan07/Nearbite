@@ -149,6 +149,46 @@ class AuthAndAdminIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void refreshTokenRotationExtendsSliding30DayExpiry() throws Exception {
+        String phone = "+919876500099";
+        mockMvc.perform(post("/api/v1/auth/otp/request")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("phone", phone))))
+                .andExpect(status().isOk());
+
+        MvcResult loginResult = mockMvc.perform(post("/api/v1/auth/otp/verify")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "phone", phone,
+                                "otp", CapturingSmsConfig.LAST_OTP_BY_PHONE.get(phone),
+                                "name", "Sliding User"))))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String refresh1 = objectMapper.readTree(loginResult.getResponse().getContentAsString())
+                .get("refreshToken").asText();
+
+        // Simulate 25 days elapsed so token only has 5 days left
+        RefreshToken initialEntity = refreshTokenRepository.findByTokenHash(OtpService.sha256(refresh1)).orElseThrow();
+        java.time.Instant fiveDaysLeft = java.time.Instant.now().plus(5, java.time.temporal.ChronoUnit.DAYS);
+        initialEntity.setExpiresAt(fiveDaysLeft);
+        refreshTokenRepository.saveAndFlush(initialEntity);
+
+        MvcResult refreshResult = mockMvc.perform(post("/api/v1/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("refreshToken", refresh1))))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String refresh2 = objectMapper.readTree(refreshResult.getResponse().getContentAsString())
+                .get("refreshToken").asText();
+        RefreshToken rotatedEntity = refreshTokenRepository.findByTokenHash(OtpService.sha256(refresh2)).orElseThrow();
+
+        assertThat(rotatedEntity.getExpiresAt())
+                .isAfter(java.time.Instant.now().plus(29, java.time.temporal.ChronoUnit.DAYS));
+    }
+
+    @Test
     void otpAttemptLimitAndRateLimitAreEnforced() throws Exception {
         String phone = "+919876500002";
 
