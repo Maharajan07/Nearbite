@@ -1,0 +1,12 @@
+springdoc:
+  swagger-ui:
+    enabled: false
+
+nearbite:
+  auth:
+    jwt-secret: ${JWT_SECRET}
+
+logging:
+  level:
+    com.nearbite.auth: INFO
+    org.springframework.security: WARN

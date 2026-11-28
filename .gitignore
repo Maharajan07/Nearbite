@@ -1,0 +1,32 @@
+# Environment files (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.local
+
+# Java / Maven / Backend
+target/
+backend/target/
+*.jar
+*.war
+*.class
+.mvn/wrapper/maven-wrapper.jar
+
+# Uploaded media & local storage
+uploads/
+backend/uploads/
+
+# Logs & OS / IDE files
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/
+!.vscode/extensions.json

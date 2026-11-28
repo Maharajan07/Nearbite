@@ -1,0 +1,62 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: nearbite-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nearbite}
+      POSTGRES_USER: ${POSTGRES_USER:-nearbite}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nearbite_dev_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - nearbite_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nearbite} -d ${POSTGRES_DB:-nearbite}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: nearbite-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - nearbite_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: nearbite-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: 8080
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-nearbite}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-nearbite}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-nearbite_dev_password}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      JWT_SECRET: ${JWT_SECRET:-change-this-to-a-long-random-256-bit-secret-key-for-dev-only}
+      ADMIN_SEED_PHONE: ${ADMIN_SEED_PHONE:-+919999999999}
+      ADMIN_SEED_NAME: ${ADMIN_SEED_NAME:-Nearbite Admin}
+    ports:
+      - "8080:8080"
+    volumes:
+      - nearbite_uploads:/app/uploads
+
+volumes:
+  nearbite_pgdata:
+  nearbite_redisdata:
+  nearbite_uploads:

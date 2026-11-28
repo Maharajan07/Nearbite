@@ -1,0 +1,38 @@
+# Architecture & Engineering Decisions
+
+This document records non-obvious architectural, data, and UX decisions for Nearbite.
+
+## 1. Generic `vendors` Table with `vendor_type`
+- **Decision**: Model restaurants ("Hotels") in the `vendors` table with a `vendor_type` column (`FOOD`, `GROCERY`, `PHARMACY`, `PARCEL`), keeping only `FOOD` active and visible in the UI for the MVP.
+- **Why**: Expanding later to hyperlocal grocery, pharmacy, or parcel delivery requires zero breaking schema migrations on core tables (`orders`, `menu_categories`, `menu_items`, `reviews`), while keeping all Phase 0–8 product copy and UX 100% focused on food delivery.
+
+## 2. All Money Stored as Integer Paise
+- **Decision**: Every monetary column (`price_paise`, `subtotal_paise`, `delivery_fee_paise`, `total_paise`, `amount_paise`, `earnings_paise`, `min_order_amount_paise`, `base_fee_paise`, `per_km_fee_paise`) is stored as `BIGINT` / `INTEGER` in paise (1 INR = 100 paise).
+- **Why**: Eliminates floating-point rounding errors across price snapshots, percentage commissions, GST/fee math, and payment gateway reconciliation (Razorpay also uses paise natively).
+
+## 3. `DistanceService` Interface (Haversine Default, PostGIS Optional)
+- **Decision**: Place all distance calculations and radius filtering behind `com.nearbite.common.distance.DistanceService`, with `HaversineDistanceService` active by default.
+- **Why**: Works identically on stock PostgreSQL 16 (and in-memory unit tests) without requiring PostGIS extensions on every local developer machine or managed Postgres tier, while allowing a PostGIS spatial-index implementation (`ST_DWithin`) to be swapped in via configuration if vendor count scales into the tens of thousands.
+
+## 4. Abstracted External Providers with Free Dev Defaults
+- **Decision**: Abstract `SmsProvider`, `PaymentGateway`, `PushNotifier`, and `FileStorage` behind Spring interfaces selected via configuration properties/profiles.
+- **Why**: Enables full end-to-end development, automated tests, and demos at zero external API cost while keeping production integrations (`Msg91SmsProvider`, `RazorpayGateway`, `FcmPushNotifier`, `CloudinaryFileStorage`) isolated and swappable without touching business logic.
+
+## 5. Self-Hosted Fonts & Budget-Android Performance Budget
+- **Decision**: Bundle `@fontsource/inter` and `@fontsource/noto-sans-tamil` directly with `font-display: swap`, use CSS variables + Tailwind tokens, and lazy-load `framer-motion` (`LazyMotion` + `domAnimation`) only when `useMotionPreference` enables full motion.
+- **Why**: Eliminates third-party font DNS/TLS round-trips on Slow 4G networks, guarantees crisp Tamil rendering offline, and keeps the customer entry route well below the 200 KB gzipped JS budget.
+
+## 6. Central Brand Configuration
+- **Decision**: Store brand name, Tamil name, tagline, palette tokens, and logo/favicon paths in `frontend/src/config/brand.ts` and `backend/src/main/resources/application.yml` (`nearbite.brand.*`).
+- **Why**: White-labeling or rebranding requires editing a single configuration source instead of hunting through components and templates.
+
+## 7. No Lombok in Java Entities/DTOs
+- **Decision**: Use standard Java 21 `record` types for DTOs/configs and explicit getters/setters on JPA entities instead of Lombok annotation processing.
+- **Why**: Ensures clean compilation across both Java 21 LTS and newer local JDKs (e.g., JDK 24) without annotation-processor toolchain friction.
+
+## 8. OTP Security, Refresh-Token Reuse Detection & Prod Log Hygiene (Phase 1)
+- **Decision**: Hash OTPs in Redis (`SHA-256(phone:otp)`) with 5-minute TTL, max 3 verification attempts, and per-phone + per-IP rate limits; store refresh tokens as SHA-256 hashes with a `family_id`, and configure `@Transactional(noRollbackFor = ApiException.class)` on rotation.
+- **Why**: If a previously rotated refresh token is replayed, `RefreshTokenService.rotate()` revokes the entire `family_id` and throws `401 TOKEN_REUSE_DETECTED`. Without `noRollbackFor = ApiException.class`, Spring would roll back the revocation update on exception throw.
+- **Prod Log Safety**: `ConsoleSmsProvider` checks `Environment.acceptsProfiles(Profiles.of("prod"))` to suppress OTP logging, `JwtAuthenticationFilter` never logs raw bearer tokens, and `application-prod.yml` disables Swagger UI and verbose security/auth logging.
+- **Seed Isolation**: `AdminInitializer` idempotently ensures the single `ADMIN` from env vars across environments, while `DevSeedDataRunner` is strictly annotated with `@Profile("dev")` so sample hotels, menus, riders, and customers are never inserted in test or production environments.
+

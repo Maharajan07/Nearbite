@@ -1,0 +1,87 @@
+server:
+  port: ${SERVER_PORT:8080}
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: nearbite-backend
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/nearbite}
+    username: ${SPRING_DATASOURCE_USERNAME:nearbite}
+    password: ${SPRING_DATASOURCE_PASSWORD:nearbite_dev_password}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2s
+      repositories:
+        enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when_authorized
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+nearbite:
+  brand:
+    name: Nearbite
+    tamil-name: நியர்பைட்
+    tagline: Fresh local food, delivered fast
+    support-phone: "+919999999999"
+    support-email: support@nearbite.local
+    primary-color: "#E84C22"
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  distance:
+    provider: haversine
+  sms:
+    provider: ${NEARBITE_SMS_PROVIDER:console}
+  auth:
+    jwt-secret: ${JWT_SECRET:nearbite-dev-only-jwt-secret-key-at-least-32-bytes-long}
+    access-token-ttl-seconds: ${JWT_ACCESS_TTL_SECONDS:900}
+    refresh-token-ttl-days: ${JWT_REFRESH_TTL_DAYS:30}
+    otp-ttl-seconds: ${OTP_TTL_SECONDS:300}
+    otp-max-attempts: ${OTP_MAX_ATTEMPTS:3}
+    otp-phone-max-requests: ${OTP_PHONE_MAX_REQUESTS:5}
+    otp-phone-window-seconds: ${OTP_PHONE_WINDOW_SECONDS:900}
+    otp-phone-cooldown-seconds: ${OTP_PHONE_COOLDOWN_SECONDS:30}
+    otp-ip-max-requests: ${OTP_IP_MAX_REQUESTS:20}
+    otp-ip-window-seconds: ${OTP_IP_WINDOW_SECONDS:900}
+  seed:
+    admin-phone: ${ADMIN_SEED_PHONE:+919999999999}
+    admin-name: ${ADMIN_SEED_NAME:Nearbite Admin}
+    center-lat: ${NEARBITE_CENTER_LAT:13.0418}
+    center-lng: ${NEARBITE_CENTER_LNG:80.2341}
+  payments:
+    razorpay:
+      enabled: ${PAYMENTS_RAZORPAY_ENABLED:false}
+  storage:
+    provider: ${NEARBITE_STORAGE_PROVIDER:local}
+    local-dir: ${LOCAL_STORAGE_DIR:./uploads}
+  push:
+    fcm:
+      enabled: ${NEARBITE_PUSH_FCM_ENABLED:false}
