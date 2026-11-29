@@ -40,8 +40,14 @@ public class Vendor extends BaseEntity {
     @Column(name = "logo_url", length = 500)
     private String logoUrl;
 
+    @Column(name = "logo_blur_data_url")
+    private String logoBlurDataUrl;
+
     @Column(name = "cover_url", length = 500)
     private String coverUrl;
+
+    @Column(name = "cover_blur_data_url")
+    private String coverBlurDataUrl;
 
     @Column(name = "is_open", nullable = false)
     private boolean isOpen = false;
@@ -131,12 +137,28 @@ public class Vendor extends BaseEntity {
         this.logoUrl = logoUrl;
     }
 
+    public String getLogoBlurDataUrl() {
+        return logoBlurDataUrl;
+    }
+
+    public void setLogoBlurDataUrl(String logoBlurDataUrl) {
+        this.logoBlurDataUrl = logoBlurDataUrl;
+    }
+
     public String getCoverUrl() {
         return coverUrl;
     }
 
     public void setCoverUrl(String coverUrl) {
         this.coverUrl = coverUrl;
+    }
+
+    public String getCoverBlurDataUrl() {
+        return coverBlurDataUrl;
+    }
+
+    public void setCoverBlurDataUrl(String coverBlurDataUrl) {
+        this.coverBlurDataUrl = coverBlurDataUrl;
     }
 
     public boolean isOpen() {

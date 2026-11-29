@@ -18,6 +18,7 @@ import { refreshSessionSilently } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
 
 const HomePage = lazy(() => import('@/pages/customer/HomePage'));
+const HotelDetailPage = lazy(() => import('@/pages/customer/HotelDetailPage'));
 const OrdersPage = lazy(() => import('@/pages/customer/OrdersPage'));
 const CartPage = lazy(() => import('@/pages/customer/CartPage'));
 const ProfilePage = lazy(() => import('@/pages/customer/ProfilePage'));
@@ -78,6 +79,14 @@ export function AppRoutes() {
               <CustomerHomeGuard>
                 <HomePage />
               </CustomerHomeGuard>
+            }
+          />
+          <Route
+            path="/hotels/:id"
+            element={
+              <CustomerRouteGuard>
+                <HotelDetailPage />
+              </CustomerRouteGuard>
             }
           />
           <Route

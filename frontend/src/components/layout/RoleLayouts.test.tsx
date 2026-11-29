@@ -47,6 +47,25 @@ describe('Role-specific layouts and redirects', () => {
     vi.restoreAllMocks();
     vi.spyOn(api, 'refreshSessionSilently').mockResolvedValue('jwt-valid');
     vi.spyOn(api, 'fetchApprovals').mockResolvedValue({ vendors: [], riders: [] });
+    vi.spyOn(api, 'fetchHotels').mockResolvedValue([]);
+    vi.spyOn(api, 'fetchMyHotel').mockResolvedValue({
+      id: 'v-1',
+      name: 'Annapoorna Mess',
+      description: 'Tiffin',
+      phone: '+919000000201',
+      addressText: '22 Pondy Bazaar',
+      lat: 13.04,
+      lng: 80.23,
+      logoUrl: null,
+      logoBlurDataUrl: null,
+      coverUrl: null,
+      coverBlurDataUrl: null,
+      isOpen: true,
+      status: 'APPROVED',
+      avgPrepMinutes: 20,
+      minOrderAmountPaise: 10000,
+      categories: [],
+    });
   });
 
   it('redirects ADMIN opening "/" to /admin with AdminLayout and zero customer nav or Partner link', async () => {
@@ -102,7 +121,7 @@ describe('Role-specific layouts and redirects', () => {
     );
 
     expect(screen.getAllByText('Hotel Owner').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Orders Board').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Hotel Profile').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Menu').length).toBeGreaterThan(0);
     expect(screen.queryByText('Cart')).not.toBeInTheDocument();
     expect(screen.queryByText('Profile')).not.toBeInTheDocument();

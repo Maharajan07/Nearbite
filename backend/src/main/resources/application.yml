@@ -5,6 +5,10 @@ server:
 spring:
   application:
     name: nearbite-backend
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 6MB
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/nearbite}
     username: ${SPRING_DATASOURCE_USERNAME:nearbite}
@@ -82,6 +86,7 @@ nearbite:
   storage:
     provider: ${NEARBITE_STORAGE_PROVIDER:local}
     local-dir: ${LOCAL_STORAGE_DIR:./uploads}
+    max-bytes: ${STORAGE_MAX_BYTES:5242880}
   push:
     fcm:
       enabled: ${NEARBITE_PUSH_FCM_ENABLED:false}

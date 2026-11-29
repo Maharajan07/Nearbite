@@ -11,4 +11,8 @@ public interface VendorRepository extends JpaRepository<Vendor, UUID> {
     List<Vendor> findByStatusOrderByCreatedAtDesc(ApprovalStatus status);
 
     List<Vendor> findAllByOrderByCreatedAtDesc();
+
+    List<Vendor> findByVendorTypeAndStatusAndIsOpenTrue(VendorType vendorType, ApprovalStatus status);
+
+    Optional<Vendor> findByIdAndVendorTypeAndStatusAndIsOpenTrue(UUID id, VendorType vendorType, ApprovalStatus status);
 }

@@ -37,3 +37,10 @@ This document records non-obvious architectural, data, and UX decisions for Near
 - **Prod Log Safety**: `ConsoleSmsProvider` checks `Environment.acceptsProfiles(Profiles.of("prod"))` to suppress OTP logging, `JwtAuthenticationFilter` never logs raw bearer tokens, and `application-prod.yml` disables Swagger UI and verbose security/auth logging.
 - **Seed Isolation**: `AdminInitializer` idempotently ensures the single `ADMIN` from env vars across environments, while `DevSeedDataRunner` is strictly annotated with `@Profile("dev")` so sample hotels, menus, riders, and customers are never inserted in test or production environments.
 
+## 9. Future: Google Sign-In
+- **Planned Approach**: Keep user identity keyed by internal UUID `users.id` rather than treating phone number as the sole credential (`SmsProvider` remains abstracted behind its interface). When Google sign-in is added after the core ordering flow:
+  1. Verify Google OAuth2/OIDC ID tokens server-side against Google's JWKS/audience (never trust client-decoded profiles).
+  2. Add an `auth_identities(id, user_id, provider, provider_subject, email, verified, created_at, updated_at)` table in a new Flyway migration linking external providers to `users.id`.
+  3. Require a verified mobile phone number (via OTP) before a user can place their first order so delivery riders and hotels always have a reachable contact number.
+
+

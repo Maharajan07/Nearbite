@@ -5,6 +5,8 @@ springdoc:
 nearbite:
   auth:
     jwt-secret: ${JWT_SECRET}
+  storage:
+    local-dir: ${LOCAL_STORAGE_DIR:/var/nearbite/uploads}
 
 logging:
   level:

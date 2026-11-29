@@ -6,6 +6,7 @@ import com.nearbite.delivery.DeliveryPartnerRepository;
 import com.nearbite.user.User;
 import com.nearbite.user.UserRepository;
 import com.nearbite.vendor.ApprovalStatus;
+import com.nearbite.vendor.MenuCacheService;
 import com.nearbite.vendor.Vendor;
 import com.nearbite.vendor.VendorRepository;
 import java.time.Instant;
@@ -55,14 +56,17 @@ public class AdminApprovalService {
     private final VendorRepository vendorRepository;
     private final DeliveryPartnerRepository deliveryPartnerRepository;
     private final UserRepository userRepository;
+    private final MenuCacheService menuCacheService;
 
     public AdminApprovalService(
             VendorRepository vendorRepository,
             DeliveryPartnerRepository deliveryPartnerRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            MenuCacheService menuCacheService) {
         this.vendorRepository = vendorRepository;
         this.deliveryPartnerRepository = deliveryPartnerRepository;
         this.userRepository = userRepository;
+        this.menuCacheService = menuCacheService;
     }
 
     @Transactional(readOnly = true)
@@ -120,6 +124,7 @@ public class AdminApprovalService {
             vendor.setOpen(false);
         }
         vendor = vendorRepository.save(vendor);
+        menuCacheService.evictHotelMenu(vendor.getId());
         User owner = userRepository.findById(vendor.getOwnerUserId()).orElse(null);
         return new VendorApprovalView(
                 vendor.getId(),
