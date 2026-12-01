@@ -265,6 +265,10 @@ describe('Phase 3 Cart, Checkout & Reorder flows', () => {
       pickedUpAt: null,
       deliveredAt: null,
       cancelledReason: null,
+      etaMinutes: 30,
+      deliveryCodeLocked: false,
+      assignedRider: null,
+      currentLocation: null,
       items: [
         {
           id: 'oi-1',
@@ -330,6 +334,10 @@ describe('Phase 3 Cart, Checkout & Reorder flows', () => {
         pickedUpAt: null,
         deliveredAt: null,
         cancelledReason: null,
+        etaMinutes: 0,
+        deliveryCodeLocked: false,
+        assignedRider: null,
+        currentLocation: null,
         items: [
           {
             id: 'oi-9',

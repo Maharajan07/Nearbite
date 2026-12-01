@@ -459,6 +459,62 @@ class OrderFlowIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.code").value("ORDER_RATE_LIMITED"));
     }
 
+    @Test
+    void customerCannotReadCancelReorderOrFetchDeliveryCodeOfAnotherCustomersOrder() throws Exception {
+        String tokenA = jwtService.generateAccessToken(customer);
+        String tokenB = jwtService.generateAccessToken(rateLimitCustomer);
+
+        MvcResult placeRes = mockMvc.perform(post("/api/v1/orders")
+                        .header("Authorization", "Bearer " + tokenB)
+                        .header("Idempotency-Key", "idem-owner-b-only")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "vendorId", vendor.getId(),
+                                "address", Map.of(
+                                        "label", "Customer B Home",
+                                        "lat", 13.0810,
+                                        "lng", 80.2341,
+                                        "landmarkText", "Private Street"),
+                                "paymentMethod", "COD",
+                                "items", List.of(Map.of("menuItemId", dosaItem.getId(), "quantity", 1))))))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        JsonNode orderB = objectMapper.readTree(placeRes.getResponse().getContentAsString());
+        String orderBId = orderB.get("id").asText();
+        String deliveryCodeB = orderB.get("deliveryCode").asText();
+
+        // Customer A cannot read Customer B's order (or its deliveryCode)
+        MvcResult forbiddenGet = mockMvc.perform(get("/api/v1/orders/" + orderBId)
+                        .header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("OWNERSHIP_VIOLATION"))
+                .andReturn();
+        assertThat(forbiddenGet.getResponse().getContentAsString()).doesNotContain(deliveryCodeB);
+
+        // Customer A's order list never includes Customer B's order or deliveryCode
+        MvcResult listRes = mockMvc.perform(get("/api/v1/orders")
+                        .header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(listRes.getResponse().getContentAsString()).doesNotContain(orderBId);
+        assertThat(listRes.getResponse().getContentAsString()).doesNotContain(deliveryCodeB);
+
+        // Customer A cannot cancel Customer B's order
+        mockMvc.perform(post("/api/v1/orders/" + orderBId + "/cancel")
+                        .header("Authorization", "Bearer " + tokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("reason", "Unauthorized"))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("OWNERSHIP_VIOLATION"));
+
+        // Customer A cannot reorder Customer B's order
+        mockMvc.perform(post("/api/v1/orders/" + orderBId + "/reorder")
+                        .header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("OWNERSHIP_VIOLATION"));
+    }
+
     private User ensureUser(String phone, String name, UserRole role) {
         return userRepository.findByPhone(phone).orElseGet(() -> {
             User u = new User();

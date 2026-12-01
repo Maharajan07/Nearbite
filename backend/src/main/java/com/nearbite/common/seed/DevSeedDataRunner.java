@@ -125,8 +125,8 @@ public class DevSeedDataRunner implements ApplicationRunner {
                 ));
 
         // 2 Delivery Partners (1 APPROVED, 1 PENDING)
-        seedRider("+919000000301", "Vignesh B", "BIKE", "TN09AB1234", ApprovalStatus.APPROVED, true);
-        seedRider("+919000000302", "Surya M", "SCOOTER", "TN09CD5678", ApprovalStatus.PENDING, false);
+        seedRider("+919000000301", "Vignesh B", "BIKE", "TN09AB1234", ApprovalStatus.APPROVED, true, lat, lng);
+        seedRider("+919000000302", "Surya M", "SCOOTER", "TN09CD5678", ApprovalStatus.PENDING, false, null, null);
 
         log.info("Seeded dev dataset: 4 hotels, 2 riders, 2 customers around ({}, {})", lat, lng);
     }
@@ -216,7 +216,9 @@ public class DevSeedDataRunner implements ApplicationRunner {
             String vehicleType,
             String vehicleNumber,
             ApprovalStatus status,
-            boolean isOnline) {
+            boolean isOnline,
+            Double lat,
+            Double lng) {
         User riderUser = upsertUser(phone, name, UserRole.DELIVERY_PARTNER, "ta");
         DeliveryPartner partner = new DeliveryPartner();
         partner.setUserId(riderUser.getId());
@@ -224,6 +226,8 @@ public class DevSeedDataRunner implements ApplicationRunner {
         partner.setVehicleNumber(vehicleNumber);
         partner.setStatus(status);
         partner.setOnline(isOnline);
+        partner.setLastLat(lat);
+        partner.setLastLng(lng);
         deliveryPartnerRepository.save(partner);
     }
 

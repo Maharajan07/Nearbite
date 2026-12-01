@@ -11,5 +11,7 @@ public interface DeliveryPartnerRepository extends JpaRepository<DeliveryPartner
 
     List<DeliveryPartner> findByStatusOrderByCreatedAtDesc(ApprovalStatus status);
 
+    List<DeliveryPartner> findByStatusAndIsOnlineTrue(ApprovalStatus status);
+
     List<DeliveryPartner> findAllByOrderByCreatedAtDesc();
 }

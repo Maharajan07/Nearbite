@@ -48,5 +48,12 @@ This document records non-obvious architectural, data, and UX decisions for Near
 - **Delivery Fee Formula**: Straight-line Haversine distance from the hotel to the delivery pin is rounded to `0.1 km` (`Math.round(distKm * 10.0) / 10.0`) and compared against `delivery_radius_km` (from the hotel, not the city center). Fee is `delivery_base_fee_paise` up to `delivery_free_distance_km`, plus `Math.round((distanceKm - delivery_free_distance_km) * delivery_per_km_fee_paise)` beyond it, stored in integer paise.
 - **Idempotency**: `orders.idempotency_key` carries a `UNIQUE` constraint; concurrent placement requests with the same `Idempotency-Key` race inside `TransactionTemplate`, with the losing thread catching `DataIntegrityViolationException` outside the rolled-back transaction and returning the winning committed order.
 
+## 11. Realtime WebSocket Security, Rider Dispatch & Idempotent Timeouts (Phase 4)
+- **STOMP Security & Token Expiry**: WebSocket `/ws` authenticates the Bearer JWT on STOMP `CONNECT` and records `jwtExp` in session attributes. Every `SUBSCRIBE` and `SEND` validates both non-expired JWT and strict resource ownership (customers only their own orders/queues, hotels only their vendor orders, riders only their own partner offers/deliveries, admins all). Frontend STOMP client calls `refreshSessionSilently()` on connect/reconnect and falls back to 10-second polling when disconnected.
+- **`AFTER_COMMIT` Event Fan-Out**: `OrderRealtimeNotifier` uses `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)` so WebSocket subscribers never receive notifications before database rows commit.
+- **First-Accept-Wins & Code Attempts**: Rider offer accept acquires `PESSIMISTIC_WRITE` (`SELECT ... FOR UPDATE`) on `deliveries`. Delivery code verification uses `@Transactional(noRollbackFor = ApiException.class)` so wrong attempts persist and trigger `DELIVERY_CODE_LOCKED` + an `AdminAlert` at 5 failures.
+- **Batched Rider GPS & Timeouts**: Rider GPS batches validate coordinate bounds and speed jumps (`> 150 km/h` over `> 0.3 km`), persist to Redis (`rider:loc:order:{id}`, `TTL = 120s`) only while active, and are deleted upon completion. `OrderTimeoutScheduler` injects `Clock` and uses `admin_alerts(order_id, alert_type)` uniqueness + `OrderStateMachine` locks so repeated runs are idempotent.
+
+
 
 

@@ -42,19 +42,30 @@ public class JwtService {
                 .compact();
     }
 
-    public AuthenticatedUser parseAndVerify(String token) {
+    public record ParsedToken(AuthenticatedUser user, Instant expiresAt) {
+    }
+
+    public ParsedToken parseWithExpiry(String token) {
         Claims claims = Jwts.parser()
                 .verifyWith(signingKey)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
 
-        return new AuthenticatedUser(
+        AuthenticatedUser user = new AuthenticatedUser(
                 UUID.fromString(claims.getSubject()),
                 claims.get("phone", String.class),
                 UserRole.valueOf(claims.get("role", String.class)),
                 claims.get("name", String.class),
                 claims.get("lang", String.class));
+        Instant exp = claims.getExpiration() != null
+                ? claims.getExpiration().toInstant()
+                : Instant.now().plusSeconds(accessTokenTtlSeconds);
+        return new ParsedToken(user, exp);
+    }
+
+    public AuthenticatedUser parseAndVerify(String token) {
+        return parseWithExpiry(token).user();
     }
 
     public long getAccessTokenTtlSeconds() {

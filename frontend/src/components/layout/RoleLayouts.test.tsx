@@ -48,6 +48,22 @@ describe('Role-specific layouts and redirects', () => {
     vi.spyOn(api, 'refreshSessionSilently').mockResolvedValue('jwt-valid');
     vi.spyOn(api, 'fetchApprovals').mockResolvedValue({ vendors: [], riders: [] });
     vi.spyOn(api, 'fetchHotels').mockResolvedValue([]);
+    vi.spyOn(api, 'fetchHotelOrders').mockResolvedValue([]);
+    vi.spyOn(api, 'fetchRiderProfile').mockResolvedValue({
+      partnerId: 'p-1',
+      name: 'Vignesh',
+      phone: '+919000000301',
+      vehicleType: 'BIKE',
+      vehicleNumber: 'TN09AB1234',
+      status: 'APPROVED',
+      online: true,
+      lastLat: 13.04,
+      lastLng: 80.23,
+      todayEarningsPaise: 0,
+      completedTodayCount: 0,
+      activeDelivery: null,
+    });
+    vi.spyOn(api, 'fetchRiderOffers').mockResolvedValue([]);
     vi.spyOn(api, 'fetchMyHotel').mockResolvedValue({
       id: 'v-1',
       name: 'Annapoorna Mess',

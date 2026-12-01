@@ -2,11 +2,13 @@ package com.nearbite.order;
 
 import com.nearbite.common.error.ApiException;
 import com.nearbite.user.UserRole;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -53,14 +55,25 @@ public class OrderStateMachine {
     private final OrderRepository orderRepository;
     private final OrderStatusHistoryRepository historyRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
 
     public OrderStateMachine(
             OrderRepository orderRepository,
             OrderStatusHistoryRepository historyRepository,
             ApplicationEventPublisher eventPublisher) {
+        this(orderRepository, historyRepository, eventPublisher, Clock.systemUTC());
+    }
+
+    @Autowired
+    public OrderStateMachine(
+            OrderRepository orderRepository,
+            OrderStatusHistoryRepository historyRepository,
+            ApplicationEventPublisher eventPublisher,
+            Clock clock) {
         this.orderRepository = orderRepository;
         this.historyRepository = historyRepository;
         this.eventPublisher = eventPublisher;
+        this.clock = clock;
     }
 
     @Transactional
@@ -90,7 +103,7 @@ public class OrderStateMachine {
 
         enforceActorOwnership(order, actorUserId, actorRole, actorVendorId);
 
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         order.setStatus(targetStatus);
         switch (targetStatus) {
             case ACCEPTED -> order.setAcceptedAt(now);

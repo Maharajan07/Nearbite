@@ -76,6 +76,18 @@ public class Order extends BaseEntity {
     @Column(name = "cancelled_by")
     private UUID cancelledBy;
 
+    @Column(name = "accept_alert_sent_at")
+    private Instant acceptAlertSentAt;
+
+    @Column(name = "ready_alert_sent_at")
+    private Instant readyAlertSentAt;
+
+    @Column(name = "delivery_code_attempts", nullable = false)
+    private int deliveryCodeAttempts = 0;
+
+    @Column(name = "delivery_code_locked", nullable = false)
+    private boolean deliveryCodeLocked = false;
+
     public String getOrderNumber() {
         return orderNumber;
     }
@@ -226,5 +238,37 @@ public class Order extends BaseEntity {
 
     public void setCancelledBy(UUID cancelledBy) {
         this.cancelledBy = cancelledBy;
+    }
+
+    public Instant getAcceptAlertSentAt() {
+        return acceptAlertSentAt;
+    }
+
+    public void setAcceptAlertSentAt(Instant acceptAlertSentAt) {
+        this.acceptAlertSentAt = acceptAlertSentAt;
+    }
+
+    public Instant getReadyAlertSentAt() {
+        return readyAlertSentAt;
+    }
+
+    public void setReadyAlertSentAt(Instant readyAlertSentAt) {
+        this.readyAlertSentAt = readyAlertSentAt;
+    }
+
+    public int getDeliveryCodeAttempts() {
+        return deliveryCodeAttempts;
+    }
+
+    public void setDeliveryCodeAttempts(int deliveryCodeAttempts) {
+        this.deliveryCodeAttempts = deliveryCodeAttempts;
+    }
+
+    public boolean isDeliveryCodeLocked() {
+        return deliveryCodeLocked;
+    }
+
+    public void setDeliveryCodeLocked(boolean deliveryCodeLocked) {
+        this.deliveryCodeLocked = deliveryCodeLocked;
     }
 }

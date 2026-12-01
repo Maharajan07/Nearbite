@@ -36,7 +36,6 @@ public class OrderService {
 
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
-    private final OrderStatusHistoryRepository historyRepository;
     private final OrderStateMachine stateMachine;
     private final DeliveryFeeService deliveryFeeService;
     private final OrderRateLimiter rateLimiter;
@@ -45,6 +44,7 @@ public class OrderService {
     private final AddressRepository addressRepository;
     private final UserRepository userRepository;
     private final DistanceService distanceService;
+    private final OrderViewMapper orderViewMapper;
     private final JdbcTemplate jdbcTemplate;
     private final TransactionTemplate transactionTemplate;
     private final SecureRandom secureRandom = new SecureRandom();
@@ -52,7 +52,6 @@ public class OrderService {
     public OrderService(
             OrderRepository orderRepository,
             OrderItemRepository orderItemRepository,
-            OrderStatusHistoryRepository historyRepository,
             OrderStateMachine stateMachine,
             DeliveryFeeService deliveryFeeService,
             OrderRateLimiter rateLimiter,
@@ -61,11 +60,11 @@ public class OrderService {
             AddressRepository addressRepository,
             UserRepository userRepository,
             DistanceService distanceService,
+            OrderViewMapper orderViewMapper,
             JdbcTemplate jdbcTemplate,
             TransactionTemplate transactionTemplate) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
-        this.historyRepository = historyRepository;
         this.stateMachine = stateMachine;
         this.deliveryFeeService = deliveryFeeService;
         this.rateLimiter = rateLimiter;
@@ -74,6 +73,7 @@ public class OrderService {
         this.addressRepository = addressRepository;
         this.userRepository = userRepository;
         this.distanceService = distanceService;
+        this.orderViewMapper = orderViewMapper;
         this.jdbcTemplate = jdbcTemplate;
         this.transactionTemplate = transactionTemplate;
     }
@@ -123,13 +123,7 @@ public class OrderService {
     @Transactional(readOnly = true)
     public List<OrderDtos.OrderResponse> listCustomerOrders(UUID customerId) {
         List<Order> orders = orderRepository.findByCustomerIdOrderByPlacedAtDesc(customerId);
-        Map<UUID, String> vendorNames = vendorRepository.findAllById(
-                        orders.stream().map(Order::getVendorId).collect(Collectors.toSet()))
-                .stream()
-                .collect(Collectors.toMap(Vendor::getId, Vendor::getName));
-        return orders.stream()
-                .map(o -> toOrderResponse(o, vendorNames.getOrDefault(o.getVendorId(), "Hotel")))
-                .toList();
+        return orderViewMapper.toResponseList(orders, true);
     }
 
     @Transactional(readOnly = true)
@@ -398,48 +392,10 @@ public class OrderService {
     }
 
     private OrderDtos.OrderResponse toOrderResponse(Order order, String vendorName) {
-        return toOrderResponse(order, vendorName, orderItemRepository.findByOrderIdOrderByCreatedAtAsc(order.getId()));
+        return orderViewMapper.toResponse(order, true);
     }
 
     private OrderDtos.OrderResponse toOrderResponse(Order order, String vendorName, List<OrderItem> items) {
-        List<OrderDtos.OrderItemView> itemViews = items.stream()
-                .map(i -> new OrderDtos.OrderItemView(
-                        i.getId(),
-                        i.getMenuItemId(),
-                        i.getNameSnapshot(),
-                        i.getUnitPricePaiseSnapshot(),
-                        i.getQuantity(),
-                        i.getLineTotalPaise()))
-                .toList();
-
-        List<OrderDtos.OrderStatusHistoryView> historyViews = historyRepository
-                .findByOrderIdOrderByChangedAtAsc(order.getId())
-                .stream()
-                .map(h -> new OrderDtos.OrderStatusHistoryView(
-                        h.getFromStatus(), h.getToStatus(), h.getChangedAt(), h.getNote()))
-                .toList();
-
-        return new OrderDtos.OrderResponse(
-                order.getId(),
-                order.getOrderNumber(),
-                order.getCustomerId(),
-                order.getVendorId(),
-                vendorName,
-                order.getDeliveryAddressSnapshot(),
-                order.getStatus(),
-                order.getPaymentMethod(),
-                order.getPaymentStatus(),
-                order.getSubtotalPaise(),
-                order.getDeliveryFeePaise(),
-                order.getTotalPaise(),
-                order.getDeliveryCode(),
-                order.getPlacedAt(),
-                order.getAcceptedAt(),
-                order.getReadyAt(),
-                order.getPickedUpAt(),
-                order.getDeliveredAt(),
-                order.getCancelledReason(),
-                itemViews,
-                historyViews);
+        return orderViewMapper.toResponse(order, vendorName, items, true);
     }
 }

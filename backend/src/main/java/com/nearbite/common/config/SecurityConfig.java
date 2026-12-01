@@ -43,12 +43,16 @@ public class SecurityConfig {
         this.environment = environment;
     }
 
+    public static String buildApiCsp(boolean isProd) {
+        return isProd
+                ? "default-src 'none'; connect-src 'self' wss:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+                : "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:; frame-ancestors 'none'";
+    }
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         boolean isProd = environment.acceptsProfiles(Profiles.of("prod"));
-        String apiCsp = isProd
-                ? "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
-                : "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'";
+        String apiCsp = buildApiCsp(isProd);
 
         return http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -70,6 +74,8 @@ public class SecurityConfig {
                                 "/api/v1/auth/otp/**",
                                 "/api/v1/auth/refresh",
                                 "/api/v1/auth/logout",
+                                "/ws",
+                                "/ws/**",
                                 "/actuator/health",
                                 "/swagger-ui.html",
                                 "/swagger-ui/**",

@@ -7,6 +7,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -28,6 +29,15 @@ public class DeliveryPartner extends BaseEntity {
 
     @Column(name = "is_online", nullable = false)
     private boolean isOnline = false;
+
+    @Column(name = "last_lat")
+    private Double lastLat;
+
+    @Column(name = "last_lng")
+    private Double lastLng;
+
+    @Column(name = "last_location_at")
+    private Instant lastLocationAt;
 
     public UUID getUserId() {
         return userId;
@@ -67,5 +77,29 @@ public class DeliveryPartner extends BaseEntity {
 
     public void setOnline(boolean online) {
         isOnline = online;
+    }
+
+    public Double getLastLat() {
+        return lastLat;
+    }
+
+    public void setLastLat(Double lastLat) {
+        this.lastLat = lastLat;
+    }
+
+    public Double getLastLng() {
+        return lastLng;
+    }
+
+    public void setLastLng(Double lastLng) {
+        this.lastLng = lastLng;
+    }
+
+    public Instant getLastLocationAt() {
+        return lastLocationAt;
+    }
+
+    public void setLastLocationAt(Instant lastLocationAt) {
+        this.lastLocationAt = lastLocationAt;
     }
 }

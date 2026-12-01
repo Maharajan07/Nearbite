@@ -11,6 +11,7 @@ export * from './PriceTag';
 export * from './Rating';
 export * from './Sheet';
 export * from './Skeleton';
+export * from './SlideConfirmButton';
 export * from './SmartImage';
 export * from './Stepper';
 export * from './Switch';

@@ -104,6 +104,22 @@ public final class OrderDtos {
     ) {
     }
 
+    public record AssignedRiderView(
+            UUID partnerId,
+            String name,
+            String phone,
+            String vehicleType,
+            String vehicleNumber
+    ) {
+    }
+
+    public record RiderLocationView(
+            double lat,
+            double lng,
+            Instant updatedAt
+    ) {
+    }
+
     public record OrderResponse(
             UUID id,
             String orderNumber,
@@ -124,6 +140,10 @@ public final class OrderDtos {
             Instant pickedUpAt,
             Instant deliveredAt,
             String cancelledReason,
+            int etaMinutes,
+            boolean deliveryCodeLocked,
+            AssignedRiderView assignedRider,
+            RiderLocationView currentLocation,
             List<OrderItemView> items,
             List<OrderStatusHistoryView> history
     ) {

@@ -573,6 +573,20 @@ export interface OrderStatusHistoryView {
   note: string | null;
 }
 
+export interface AssignedRiderView {
+  partnerId: string;
+  name: string;
+  phone: string | null;
+  vehicleType: string;
+  vehicleNumber: string;
+}
+
+export interface RiderLocationView {
+  lat: number;
+  lng: number;
+  updatedAt: string;
+}
+
 export interface OrderResponse {
   id: string;
   orderNumber: string;
@@ -586,13 +600,17 @@ export interface OrderResponse {
   subtotalPaise: number;
   deliveryFeePaise: number;
   totalPaise: number;
-  deliveryCode: string;
+  deliveryCode: string | null;
   placedAt: string;
   acceptedAt: string | null;
   readyAt: string | null;
   pickedUpAt: string | null;
   deliveredAt: string | null;
   cancelledReason: string | null;
+  etaMinutes: number;
+  deliveryCodeLocked: boolean;
+  assignedRider: AssignedRiderView | null;
+  currentLocation: RiderLocationView | null;
   items: OrderItemView[];
   history: OrderStatusHistoryView[];
 }
@@ -658,4 +676,176 @@ export function cancelOrder(id: string, reason?: string): Promise<OrderResponse>
 
 export function reorderPreview(id: string): Promise<OrderQuoteResponse> {
   return apiFetch(`/orders/${id}/reorder`, { method: 'POST' });
+}
+
+export function fetchHotelOrders(): Promise<OrderResponse[]> {
+  return apiFetch('/hotel/me/orders');
+}
+
+export function acceptHotelOrder(orderId: string): Promise<OrderResponse> {
+  return apiFetch(`/hotel/me/orders/${orderId}/accept`, { method: 'POST' });
+}
+
+export function rejectHotelOrder(orderId: string, reason: string): Promise<OrderResponse> {
+  return apiFetch(`/hotel/me/orders/${orderId}/reject`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+}
+
+export function markHotelPreparing(orderId: string): Promise<OrderResponse> {
+  return apiFetch(`/hotel/me/orders/${orderId}/preparing`, { method: 'POST' });
+}
+
+export function markHotelReady(orderId: string): Promise<OrderResponse> {
+  return apiFetch(`/hotel/me/orders/${orderId}/ready`, { method: 'POST' });
+}
+
+export interface RiderOfferView {
+  orderId: string;
+  orderNumber: string;
+  vendorName: string;
+  hotelAddressText: string;
+  hotelLat: number;
+  hotelLng: number;
+  hotelDistanceKm: number;
+  dropAreaLabel: string;
+  earningsPaise: number;
+  itemCount: number;
+  readyAt: string | null;
+}
+
+export interface RiderDeliveryView {
+  deliveryId: string;
+  orderId: string;
+  orderNumber: string;
+  orderStatus: OrderStatus;
+  deliveryStatus: 'SEARCHING' | 'ASSIGNED' | 'PICKED_UP' | 'DELIVERED' | 'CANCELLED';
+  vendorName: string;
+  hotelAddressText: string;
+  hotelPhone: string | null;
+  hotelLat: number;
+  hotelLng: number;
+  customerName: string;
+  customerPhone: string | null;
+  deliveryAddress: DeliveryAddressSnapshot;
+  totalPaise: number;
+  earningsPaise: number;
+  itemCount: number;
+  itemSummaries: string[];
+  deliveryCodeLocked: boolean;
+  assignedAt: string | null;
+  pickedUpAt: string | null;
+  deliveredAt: string | null;
+}
+
+export interface RiderProfileView {
+  partnerId: string;
+  name: string;
+  phone: string;
+  vehicleType: string;
+  vehicleNumber: string;
+  status: ApprovalStatus;
+  online: boolean;
+  lastLat: number | null;
+  lastLng: number | null;
+  todayEarningsPaise: number;
+  completedTodayCount: number;
+  activeDelivery: RiderDeliveryView | null;
+}
+
+export function fetchRiderProfile(): Promise<RiderProfileView> {
+  return apiFetch('/rider/me');
+}
+
+export function toggleRiderOnline(
+  online: boolean,
+  coords?: { lat: number; lng: number },
+): Promise<RiderProfileView> {
+  return apiFetch('/rider/me/online', {
+    method: 'PATCH',
+    body: JSON.stringify({
+      online,
+      ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
+    }),
+  });
+}
+
+export function fetchRiderOffers(): Promise<RiderOfferView[]> {
+  return apiFetch('/rider/offers');
+}
+
+export function acceptRiderOffer(orderId: string): Promise<RiderDeliveryView> {
+  return apiFetch(`/rider/offers/${orderId}/accept`, { method: 'POST' });
+}
+
+export function markRiderPickedUp(orderId: string): Promise<RiderDeliveryView> {
+  return apiFetch(`/rider/deliveries/${orderId}/pickup`, { method: 'POST' });
+}
+
+export function markRiderDelivered(orderId: string, deliveryCode: string): Promise<RiderDeliveryView> {
+  return apiFetch(`/rider/deliveries/${orderId}/deliver`, {
+    method: 'POST',
+    body: JSON.stringify({ deliveryCode }),
+  });
+}
+
+export function uploadRiderLocationBatch(
+  orderId: string,
+  points: { lat: number; lng: number; recordedAt?: string }[],
+): Promise<RiderLocationView> {
+  return apiFetch(`/rider/deliveries/${orderId}/location`, {
+    method: 'POST',
+    body: JSON.stringify({ points }),
+  });
+}
+
+export interface AdminAlertView {
+  id: string;
+  alertType: 'HOTEL_ACCEPT_OVERDUE' | 'NO_RIDER_FOR_READY_ORDER' | 'DELIVERY_CODE_LOCKED';
+  orderId: string;
+  vendorId: string | null;
+  message: string;
+  acknowledged: boolean;
+  createdAt: string;
+}
+
+export interface ApprovedRiderSummary {
+  partnerId: string;
+  name: string;
+  phone: string | null;
+  vehicleType: string;
+  vehicleNumber: string;
+  online: boolean;
+  busy: boolean;
+}
+
+export function fetchAdminOrders(): Promise<OrderResponse[]> {
+  return apiFetch('/admin/orders');
+}
+
+export function fetchAdminAlerts(): Promise<AdminAlertView[]> {
+  return apiFetch('/admin/alerts');
+}
+
+export function ackAdminAlert(alertId: string): Promise<AdminAlertView> {
+  return apiFetch(`/admin/alerts/${alertId}/ack`, { method: 'POST' });
+}
+
+export function fetchApprovedRiders(): Promise<ApprovedRiderSummary[]> {
+  return apiFetch('/admin/riders/approved');
+}
+
+export function adminAssignRider(orderId: string, partnerId: string): Promise<OrderResponse> {
+  return apiFetch(`/admin/orders/${orderId}/assign-rider`, {
+    method: 'POST',
+    body: JSON.stringify({ partnerId }),
+  });
+}
+
+export function adminForceCancelOrder(orderId: string, reason?: string): Promise<OrderResponse> {
+  return apiFetch(`/admin/orders/${orderId}/cancel`, {
+    method: 'POST',
+    body: JSON.stringify(reason ? { reason } : {}),
+  });
 }
