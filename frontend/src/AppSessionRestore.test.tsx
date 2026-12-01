@@ -38,6 +38,7 @@ describe('Persistent session silent restore on startup', () => {
     useAuthStore.getState().hydrateFromStorage();
 
     let resolveRefresh!: (value: string | null) => void;
+    vi.spyOn(api, 'fetchOrders').mockResolvedValue([]);
     const refreshSpy = vi.spyOn(api, 'refreshSessionSilently').mockImplementation(
       () =>
         new Promise((resolve) => {

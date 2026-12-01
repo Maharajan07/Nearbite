@@ -43,4 +43,10 @@ This document records non-obvious architectural, data, and UX decisions for Near
   2. Add an `auth_identities(id, user_id, provider, provider_subject, email, verified, created_at, updated_at)` table in a new Flyway migration linking external providers to `users.id`.
   3. Require a verified mobile phone number (via OTP) before a user can place their first order so delivery riders and hotels always have a reachable contact number.
 
+## 10. Order Pricing Snapshots, Delivery Fee Rounding & Idempotency (Phase 3)
+- **Server-Side Pricing & Snapshots**: Client cart totals and item prices are treated purely as display/stale-detection hints (`expectedUnitPricePaise`). At quote and placement time, `OrderService` queries authoritative `menu_items`, `vendors`, and `app_settings` rows in PostgreSQL, returning `409 PRICE_OR_AVAILABILITY_CHANGED` with updated `OrderQuoteResponse` details if any price/stock drifted, and persisting `name_snapshot` + `unit_price_paise_snapshot` + `delivery_address_snapshot` (JSONB) on order creation.
+- **Delivery Fee Formula**: Straight-line Haversine distance from the hotel to the delivery pin is rounded to `0.1 km` (`Math.round(distKm * 10.0) / 10.0`) and compared against `delivery_radius_km` (from the hotel, not the city center). Fee is `delivery_base_fee_paise` up to `delivery_free_distance_km`, plus `Math.round((distanceKm - delivery_free_distance_km) * delivery_per_km_fee_paise)` beyond it, stored in integer paise.
+- **Idempotency**: `orders.idempotency_key` carries a `UNIQUE` constraint; concurrent placement requests with the same `Idempotency-Key` race inside `TransactionTemplate`, with the losing thread catching `DataIntegrityViolationException` outside the rolled-back transaction and returning the winning committed order.
+
+
 

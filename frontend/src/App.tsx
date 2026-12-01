@@ -20,7 +20,9 @@ import { useAuthStore } from '@/stores/authStore';
 const HomePage = lazy(() => import('@/pages/customer/HomePage'));
 const HotelDetailPage = lazy(() => import('@/pages/customer/HotelDetailPage'));
 const OrdersPage = lazy(() => import('@/pages/customer/OrdersPage'));
+const OrderDetailPage = lazy(() => import('@/pages/customer/OrderDetailPage'));
 const CartPage = lazy(() => import('@/pages/customer/CartPage'));
+const CheckoutPage = lazy(() => import('@/pages/customer/CheckoutPage'));
 const ProfilePage = lazy(() => import('@/pages/customer/ProfilePage'));
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
 const PartnerAuthPage = lazy(() => import('@/pages/auth/PartnerAuthPage'));
@@ -98,10 +100,26 @@ export function AppRoutes() {
             }
           />
           <Route
+            path="/orders/:id"
+            element={
+              <CustomerRouteGuard requireAuth>
+                <OrderDetailPage />
+              </CustomerRouteGuard>
+            }
+          />
+          <Route
             path="/cart"
             element={
               <CustomerRouteGuard>
                 <CartPage />
+              </CustomerRouteGuard>
+            }
+          />
+          <Route
+            path="/checkout"
+            element={
+              <CustomerRouteGuard requireAuth>
+                <CheckoutPage />
               </CustomerRouteGuard>
             }
           />

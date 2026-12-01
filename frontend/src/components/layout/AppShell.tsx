@@ -20,6 +20,7 @@ import {
 import { logoutApi } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/stores/authStore';
+import { selectCartCount, useCartStore } from '@/stores/cartStore';
 import { FirstLaunchLanguageModal } from './FirstLaunchLanguageModal';
 
 const CUSTOMER_NAV = [
@@ -37,6 +38,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const refreshToken = useAuthStore((s) => s.refreshToken);
   const isRestoring = useAuthStore((s) => s.isRestoring);
   const clearSession = useAuthStore((s) => s.clearSession);
+  const cartCount = useCartStore((s) => selectCartCount(s.items));
 
   const isAuthenticated = Boolean(user && (accessToken || refreshToken));
   const identityText = user?.name?.trim() || user?.phone || '';
@@ -78,6 +80,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />
                 <span>{t(labelKey)}</span>
+                {to === '/cart' && cartCount > 0 && (
+                  <span
+                    data-testid="nav-cart-badge"
+                    className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground tabular-nums"
+                  >
+                    {cartCount}
+                  </span>
+                )}
               </NavLink>
             ))}
           </nav>
@@ -156,7 +166,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               )
             }
           >
-            <Icon className="h-5 w-5" aria-hidden="true" />
+            <div className="relative">
+              <Icon className="h-5 w-5" aria-hidden="true" />
+              {to === '/cart' && cartCount > 0 && (
+                <span className="absolute -right-2 -top-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground tabular-nums">
+                  {cartCount}
+                </span>
+              )}
+            </div>
             <span className="truncate max-w-full">{t(labelKey)}</span>
           </NavLink>
         ))}

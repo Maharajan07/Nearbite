@@ -9,9 +9,14 @@ public record ApiError(
         String code,
         String message,
         String path,
-        Map<String, String> fieldErrors
+        Map<String, String> fieldErrors,
+        Object details
 ) {
     public static ApiError of(int status, String code, String message, String path) {
-        return new ApiError(Instant.now(), status, code, message, path, Map.of());
+        return new ApiError(Instant.now(), status, code, message, path, Map.of(), null);
+    }
+
+    public static ApiError of(int status, String code, String message, String path, Object details) {
+        return new ApiError(Instant.now(), status, code, message, path, Map.of(), details);
     }
 }

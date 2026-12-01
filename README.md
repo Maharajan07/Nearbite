@@ -78,3 +78,15 @@ Hyperlocal food delivery platform MVP designed for low-bandwidth networks, budge
 - [Design System](docs/design-system.md)
 - [Architecture Decisions](docs/decisions.md)
 - [Paid & External Services](docs/paid-services.md)
+
+## Persistence & Backups
+Uploaded WebP images are stored outside the application JAR in `/app/uploads` (`LOCAL_STORAGE_DIR`), backed by the persistent Docker volume `nearbite_uploads` in [docker-compose.yml](docker-compose.yml).
+
+- **Backup uploads volume**:
+  ```bash
+  docker run --rm -v nearbite_nearbite_uploads:/data -v $(pwd)/backups:/backup alpine tar czf /backup/nearbite-uploads-$(date +%F).tar.gz -C /data .
+  ```
+- **Backup PostgreSQL**:
+  ```bash
+  docker exec nearbite-postgres pg_dump -U nearbite nearbite > backups/nearbite-db-$(date +%F).sql
+  ```

@@ -11,18 +11,21 @@ export interface ApiErrorPayload {
   code: string;
   message: string;
   fieldErrors?: Record<string, string>;
+  details?: unknown;
 }
 
 export class ApiClientError extends Error {
   readonly status: number;
   readonly code: string;
   readonly fieldErrors: Record<string, string>;
+  readonly details?: unknown;
 
   constructor(payload: ApiErrorPayload) {
     super(payload.message);
     this.status = payload.status;
     this.code = payload.code;
     this.fieldErrors = payload.fieldErrors ?? {};
+    this.details = payload.details;
   }
 }
 
@@ -480,4 +483,179 @@ export function toggleMenuItemAvailability(itemId: string, isAvailable: boolean)
 
 export function deleteMenuItem(itemId: string): Promise<void> {
   return apiFetch(`/hotel/me/items/${itemId}`, { method: 'DELETE' });
+}
+
+export interface AddressView {
+  id: string;
+  label: string;
+  lat: number;
+  lng: number;
+  landmarkText: string;
+  fullText: string | null;
+  isDefault: boolean;
+  createdAt: string;
+}
+
+export interface AddressPayload {
+  label: string;
+  lat: number;
+  lng: number;
+  landmarkText: string;
+  fullText?: string | null;
+  isDefault?: boolean;
+}
+
+export interface DeliveryAddressSnapshot {
+  label: string;
+  lat: number;
+  lng: number;
+  landmarkText: string;
+  fullText: string | null;
+}
+
+export interface OrderLineRequest {
+  menuItemId: string;
+  quantity: number;
+  expectedUnitPricePaise?: number;
+}
+
+export interface VerifiedCartItemView {
+  menuItemId: string;
+  name: string;
+  currentPricePaise: number;
+  quantity: number;
+  lineTotalPaise: number;
+  available: boolean;
+  priceChanged: boolean;
+  isVeg: boolean;
+  imageThumbUrl: string | null;
+}
+
+export interface OrderQuoteResponse {
+  vendorId: string;
+  vendorName: string;
+  hotelOpen: boolean;
+  withinRadius: boolean;
+  distanceKm: number;
+  maxRadiusKm: number;
+  minOrderAmountPaise: number;
+  minOrderMet: boolean;
+  subtotalPaise: number;
+  deliveryFeePaise: number;
+  totalPaise: number;
+  hasChanges: boolean;
+  items: VerifiedCartItemView[];
+}
+
+export type OrderStatus =
+  | 'PLACED'
+  | 'ACCEPTED'
+  | 'PREPARING'
+  | 'READY'
+  | 'PICKED_UP'
+  | 'DELIVERED'
+  | 'CANCELLED'
+  | 'REJECTED';
+
+export interface OrderItemView {
+  id: string;
+  menuItemId: string | null;
+  nameSnapshot: string;
+  unitPricePaiseSnapshot: number;
+  quantity: number;
+  lineTotalPaise: number;
+}
+
+export interface OrderStatusHistoryView {
+  fromStatus: OrderStatus | null;
+  toStatus: OrderStatus;
+  changedAt: string;
+  note: string | null;
+}
+
+export interface OrderResponse {
+  id: string;
+  orderNumber: string;
+  customerId: string;
+  vendorId: string;
+  vendorName: string;
+  deliveryAddress: DeliveryAddressSnapshot;
+  status: OrderStatus;
+  paymentMethod: 'COD' | 'ONLINE';
+  paymentStatus: 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+  subtotalPaise: number;
+  deliveryFeePaise: number;
+  totalPaise: number;
+  deliveryCode: string;
+  placedAt: string;
+  acceptedAt: string | null;
+  readyAt: string | null;
+  pickedUpAt: string | null;
+  deliveredAt: string | null;
+  cancelledReason: string | null;
+  items: OrderItemView[];
+  history: OrderStatusHistoryView[];
+}
+
+export function fetchAddresses(): Promise<AddressView[]> {
+  return apiFetch('/addresses');
+}
+
+export function createAddress(payload: AddressPayload): Promise<AddressView> {
+  return apiFetch('/addresses', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteAddress(id: string): Promise<void> {
+  return apiFetch(`/addresses/${id}`, { method: 'DELETE' });
+}
+
+export function quoteOrder(payload: {
+  vendorId: string;
+  addressId?: string | null;
+  address?: Omit<AddressPayload, 'isDefault'> | null;
+  items: OrderLineRequest[];
+}): Promise<OrderQuoteResponse> {
+  return apiFetch('/orders/quote', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function placeOrder(
+  idempotencyKey: string,
+  payload: {
+    vendorId: string;
+    addressId?: string | null;
+    address?: Omit<AddressPayload, 'isDefault'> | null;
+    items: OrderLineRequest[];
+    paymentMethod: 'COD';
+  },
+): Promise<OrderResponse> {
+  return apiFetch('/orders', {
+    method: 'POST',
+    headers: { 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchOrders(): Promise<OrderResponse[]> {
+  return apiFetch('/orders');
+}
+
+export function fetchOrderDetail(id: string): Promise<OrderResponse> {
+  return apiFetch(`/orders/${id}`);
+}
+
+export function cancelOrder(id: string, reason?: string): Promise<OrderResponse> {
+  return apiFetch(`/orders/${id}/cancel`, {
+    method: 'POST',
+    body: JSON.stringify(reason ? { reason } : {}),
+  });
+}
+
+export function reorderPreview(id: string): Promise<OrderQuoteResponse> {
+  return apiFetch(`/orders/${id}/reorder`, { method: 'POST' });
 }

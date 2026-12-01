@@ -25,7 +25,12 @@ public class GlobalExceptionHandler {
             builder.header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()));
         }
         return builder.body(
-                ApiError.of(ex.getStatus().value(), ex.getCode(), ex.getMessage(), request.getRequestURI()));
+                ApiError.of(
+                        ex.getStatus().value(),
+                        ex.getCode(),
+                        ex.getMessage(),
+                        request.getRequestURI(),
+                        ex.getDetails()));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
@@ -50,7 +55,8 @@ public class GlobalExceptionHandler {
                 "VALIDATION_ERROR",
                 "Request validation failed",
                 request.getRequestURI(),
-                errors);
+                errors,
+                null);
         return ResponseEntity.badRequest().body(body);
     }
 

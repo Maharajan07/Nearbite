@@ -36,3 +36,42 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+@keyframes nb-fly-up {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.85);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.95);
+  }
+}
+
+@keyframes nb-check-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-nb-fly-up {
+  animation: nb-fly-up 650ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-nb-check-draw {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: nb-check-draw 500ms cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-nb-fly-up,
+  .animate-nb-check-draw {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

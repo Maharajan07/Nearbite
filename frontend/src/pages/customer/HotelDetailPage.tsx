@@ -1,17 +1,26 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Clock, MapPin } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Clock, MapPin, ShoppingBag } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
+  Button,
   Card,
   EmptyState,
+  Modal,
   PriceTag,
   Skeleton,
   SmartImage,
+  Stepper,
 } from '@/components/ui';
-import { fetchHotelDetail, resolveMediaUrl } from '@/lib/api';
+import { useMotionPreference } from '@/hooks/useMotionPreference';
+import { fetchHotelDetail, resolveMediaUrl, type MenuItemView } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import {
+  selectCartCount,
+  selectCartSubtotalPaise,
+  useCartStore,
+} from '@/stores/cartStore';
 
 function VegIndicator({ isVeg }: { isVeg: boolean }) {
   return (
@@ -35,9 +44,33 @@ function VegIndicator({ isVeg }: { isVeg: boolean }) {
 export default function HotelDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { shouldAnimate } = useMotionPreference();
+
   const [activeCategoryKey, setActiveCategoryKey] = useState<string>('');
+  const [recentAddedId, setRecentAddedId] = useState<string | null>(null);
+  const [cartPulse, setCartPulse] = useState(false);
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  const cartVendorId = useCartStore((s) => s.vendorId);
+  const cartVendorName = useCartStore((s) => s.vendorName);
+  const cartItems = useCartStore((s) => s.items);
+  const pendingConflict = useCartStore((s) => s.pendingConflict);
+  const setItemQuantity = useCartStore((s) => s.setItemQuantity);
+  const confirmReplaceCart = useCartStore((s) => s.confirmReplaceCart);
+  const dismissConflict = useCartStore((s) => s.dismissConflict);
+
+  const qtyById = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const ci of cartItems) {
+      map.set(ci.menuItemId, ci.quantity);
+    }
+    return map;
+  }, [cartItems]);
+
+  const totalCount = selectCartCount(cartItems);
+  const subtotalPaise = selectCartSubtotalPaise(cartItems);
 
   const hotelQuery = useQuery({
     queryKey: ['hotel', id],
@@ -102,7 +135,7 @@ export default function HotelDetailPage() {
         description={t('catalog.noHotelsDesc')}
         actionLabel={t('catalog.backToHotels')}
         onAction={() => {
-          window.location.href = '/';
+          navigate('/');
         }}
       />
     );
@@ -110,8 +143,36 @@ export default function HotelDetailPage() {
 
   const hotel = hotelQuery.data;
 
+  const handleQtyChange = (item: MenuItemView, nextQty: number) => {
+    const prevQty = qtyById.get(item.id) ?? 0;
+    const outcome = setItemQuantity(
+      {
+        vendorId: hotel.id,
+        vendorName: hotel.name,
+        lat: hotel.lat,
+        lng: hotel.lng,
+        minOrderAmountPaise: hotel.minOrderAmountPaise,
+      },
+      {
+        menuItemId: item.id,
+        name: item.name,
+        pricePaise: item.pricePaise,
+        isVeg: item.isVeg,
+        imageThumbUrl: item.imageThumbUrl ?? item.imageUrl,
+      },
+      nextQty,
+    );
+
+    if (outcome === 'OK' && nextQty > prevQty && shouldAnimate) {
+      setRecentAddedId(item.id);
+      setCartPulse(true);
+      window.setTimeout(() => setRecentAddedId((cur) => (cur === item.id ? null : cur)), 650);
+      window.setTimeout(() => setCartPulse(false), 320);
+    }
+  };
+
   return (
-    <div className="space-y-5">
+    <div className={cn('space-y-5', totalCount > 0 && 'pb-24')}>
       <Link
         to="/"
         className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
@@ -120,7 +181,7 @@ export default function HotelDetailPage() {
         <span>{t('catalog.backToHotels')}</span>
       </Link>
 
-      {/* Collapsing / Cover Header */}
+      {/* Cover Header */}
       <Card padded={false} className="overflow-hidden">
         <SmartImage
           src={resolveMediaUrl(hotel.coverUrl)}
@@ -155,6 +216,12 @@ export default function HotelDetailPage() {
           </div>
         </div>
       </Card>
+
+      {cartVendorId && cartVendorId !== hotel.id && totalCount > 0 && (
+        <Card className="border-warning/40 bg-warning-soft text-xs font-medium text-text">
+          {t('cart.otherHotelBanner', { hotel: cartVendorName ?? 'another hotel' })}
+        </Card>
+      )}
 
       {/* Sticky Category Tabs with Scroll-Spy */}
       {categories.length > 0 && (
@@ -200,50 +267,129 @@ export default function HotelDetailPage() {
             >
               <h2 className="text-lg font-bold text-text">{cat.name}</h2>
               <div className="grid gap-3 md:grid-cols-2">
-                {cat.items.map((item) => (
-                  <Card
-                    key={item.id}
-                    className={cn(
-                      'flex items-center justify-between gap-3',
-                      !item.isAvailable && 'opacity-60 grayscale-[35%]',
-                    )}
-                  >
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex items-center gap-2">
-                        <VegIndicator isVeg={item.isVeg} />
-                        <h3 className="truncate text-base font-bold text-text">{item.name}</h3>
+                {cat.items.map((item) => {
+                  const qty = cartVendorId === hotel.id ? qtyById.get(item.id) ?? 0 : 0;
+                  return (
+                    <Card
+                      key={item.id}
+                      className={cn(
+                        'flex items-center justify-between gap-3',
+                        !item.isAvailable && 'opacity-60 grayscale-[35%]',
+                      )}
+                    >
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <VegIndicator isVeg={item.isVeg} />
+                          <h3 className="truncate text-base font-bold text-text">{item.name}</h3>
+                        </div>
+                        <PriceTag paise={item.pricePaise} size="sm" />
+                        {item.description && (
+                          <p className="line-clamp-2 text-xs text-text-muted">{item.description}</p>
+                        )}
+                        {!item.isAvailable && (
+                          <span className="inline-block rounded-full bg-surface-muted px-2.5 py-0.5 text-[11px] font-semibold text-text-muted">
+                            {t('catalog.unavailableHint')}
+                          </span>
+                        )}
                       </div>
-                      <PriceTag paise={item.pricePaise} size="sm" />
-                      {item.description && (
-                        <p className="line-clamp-2 text-xs text-text-muted">{item.description}</p>
-                      )}
-                      {!item.isAvailable && (
-                        <span className="inline-block rounded-full bg-surface-muted px-2.5 py-0.5 text-[11px] font-semibold text-text-muted">
-                          {t('catalog.unavailableHint')}
-                        </span>
-                      )}
-                    </div>
 
-                    <div className="flex shrink-0 flex-col items-end gap-2">
-                      <SmartImage
-                        src={resolveMediaUrl(item.imageThumbUrl ?? item.imageUrl)}
-                        blurDataUrl={item.imageBlurDataUrl}
-                        alt={item.name}
-                        width={96}
-                        height={96}
-                        className="h-20 w-20 rounded-control"
-                      />
-                      <span className="text-[11px] font-medium text-text-muted">
-                        {t('catalog.orderingPhaseNote')}
-                      </span>
-                    </div>
-                  </Card>
-                ))}
+                      <div className="relative flex shrink-0 flex-col items-end gap-2">
+                        <SmartImage
+                          src={resolveMediaUrl(item.imageThumbUrl ?? item.imageUrl)}
+                          blurDataUrl={item.imageBlurDataUrl}
+                          alt={item.name}
+                          width={96}
+                          height={96}
+                          className="h-20 w-20 rounded-control"
+                        />
+                        {recentAddedId === item.id && (
+                          <span
+                            aria-hidden="true"
+                            className="animate-nb-fly-up pointer-events-none absolute -top-1 right-2 rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground shadow-card"
+                          >
+                            +1
+                          </span>
+                        )}
+                        {item.isAvailable ? (
+                          <Stepper
+                            value={qty}
+                            addLabel={t('cart.addLabel')}
+                            onChange={(next) => handleQtyChange(item, next)}
+                          />
+                        ) : (
+                          <span className="rounded-control border border-border bg-surface-muted px-3 py-2 text-xs font-semibold text-text-muted">
+                            {t('catalog.unavailableHint')}
+                          </span>
+                        )}
+                      </div>
+                    </Card>
+                  );
+                })}
               </div>
             </section>
           );
         })}
       </div>
+
+      {/* Floating Cart Bar */}
+      {totalCount > 0 && (
+        <div
+          className={cn(
+            'fixed inset-x-4 bottom-20 z-sticky mx-auto max-w-2xl md:bottom-6',
+            cartPulse && shouldAnimate && 'scale-[1.02] transition-transform duration-fast ease-spring',
+          )}
+        >
+          <div className="flex items-center justify-between gap-3 rounded-card bg-primary px-4 py-3 text-primary-foreground shadow-float">
+            <div className="min-w-0">
+              <p className="text-xs font-medium opacity-90 truncate">
+                {cartVendorName} · {t('cart.itemsCount', { count: totalCount })}
+              </p>
+              <PriceTag
+                paise={subtotalPaise}
+                size="md"
+                className="[&>span]:text-primary-foreground"
+              />
+            </div>
+            <Link
+              to="/cart"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-control bg-surface px-4 text-sm font-bold text-primary shadow-card hover:bg-surface-muted"
+            >
+              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+              <span>{t('cart.viewCart')}</span>
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* Hotel Conflict Replacement Modal */}
+      <Modal
+        open={Boolean(pendingConflict)}
+        onOpenChange={(open) => {
+          if (!open) dismissConflict();
+        }}
+        title={t('cart.conflictTitle')}
+        description={t('cart.conflictDesc', {
+          currentHotel: cartVendorName ?? '',
+          newHotel: pendingConflict?.hotel.vendorName ?? '',
+        })}
+      >
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={dismissConflict}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            onClick={() => {
+              confirmReplaceCart();
+              if (shouldAnimate) {
+                setCartPulse(true);
+                window.setTimeout(() => setCartPulse(false), 320);
+              }
+            }}
+          >
+            {t('cart.conflictConfirm')}
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 }

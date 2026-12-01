@@ -51,6 +51,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-change-this-to-a-long-random-256-bit-secret-key-for-dev-only}
       ADMIN_SEED_PHONE: ${ADMIN_SEED_PHONE:-+919999999999}
       ADMIN_SEED_NAME: ${ADMIN_SEED_NAME:-Nearbite Admin}
+      LOCAL_STORAGE_DIR: /app/uploads
     ports:
       - "8080:8080"
     volumes:
